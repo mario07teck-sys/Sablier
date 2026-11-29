@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Sablier" Width="380" Height="470" MinWidth="380" MaxWidth="380" MinHeight="470" MaxHeight="470"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize" Topmost="True"
-        Background="#FF0A0C12" Foreground="#FFF3F5F9" FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True">
+        Background="#FF0A0C12" Foreground="#FFF3F5F9" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" UseLayoutRounding="True">
   <WindowChrome.WindowChrome>
     <WindowChrome CaptionHeight="40" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
   </WindowChrome.WindowChrome>
@@ -71,7 +71,7 @@
       </StackPanel.Triggers>
 
       <TextBlock x:Name="Titre" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-      <TextBlock x:Name="Info" Text="Pensez à enregistrer votre travail" Foreground="{StaticResource Sub}" HorizontalAlignment="Center"
+      <TextBlock x:Name="Info" Text="Pense à enregistrer ton travail" Foreground="{StaticResource Sub}" HorizontalAlignment="Center"
                  TextWrapping="Wrap" TextAlignment="Center" Margin="24,4,24,0"/>
       <Grid Width="200" Height="200" Margin="0,22">
         <Ellipse Margin="12" Stroke="#14FFFFFF" StrokeThickness="10"/>
@@ -93,7 +93,7 @@
         </Path>
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
           <TextBlock x:Name="Sec" Text="60" FontSize="60" FontWeight="Light" HorizontalAlignment="Center"/>
-          <TextBlock Text="secondes" Foreground="{StaticResource Sub}" HorizontalAlignment="Center" Margin="0,-6,0,0"/>
+          <TextBlock x:Name="SecLabel" Text="secondes" Foreground="{StaticResource Sub}" HorizontalAlignment="Center" Margin="0,-6,0,0"/>
         </StackPanel>
       </Grid>
       <UniformGrid Columns="3" Margin="24,0">

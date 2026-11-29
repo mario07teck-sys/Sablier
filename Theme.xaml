@@ -135,20 +135,60 @@
     <Setter Property="Foreground" Value="{StaticResource Sub}"/>
   </Style>
 
-  <!-- Choix en texte (DANS | À HEURE FIXE, UNE FOIS | CHAQUE SEMAINE) : l'actif prend la couleur d'accent -->
+  <!-- Croix de fermeture : rouge au survol, comme dans Prisme et Autoexec -->
+  <Style x:Key="ChromeClose" TargetType="Button" BasedOn="{StaticResource Chrome}">
+    <Setter Property="Width" Value="46"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="b" CornerRadius="8" Background="Transparent">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="b" Property="Background" Value="#E81123"/>
+              <Setter Property="Foreground" Value="White"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Choix à deux boutons (DANS | À HEURE FIXE, UNE FOIS | CHAQUE SEMAINE) : l'actif prend la couleur d'accent -->
   <Style x:Key="ModeLabel" TargetType="RadioButton">
     <Setter Property="Foreground" Value="{StaticResource Sub}"/>
-    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="FontSize" Value="12.5"/>
     <Setter Property="FontWeight" Value="Bold"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
-          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <Grid>
+            <Border x:Name="bd" CornerRadius="10" Background="#0AFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"/>
+            <Border x:Name="hl" CornerRadius="10" Background="White" Opacity="0"/>
+            <ContentPresenter Margin="14,6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Grid>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="White"/></Trigger>
-            <Trigger Property="IsChecked" Value="True"><Setter Property="Foreground" Value="#FF%A1%"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter Property="Foreground" Value="White"/>
+              <Trigger.EnterActions>
+                <BeginStoryboard><Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="hl" Storyboard.TargetProperty="Opacity" To="0.09" Duration="0:0:0.15"/>
+                </Storyboard></BeginStoryboard>
+              </Trigger.EnterActions>
+              <Trigger.ExitActions>
+                <BeginStoryboard><Storyboard>
+                  <DoubleAnimation Storyboard.TargetName="hl" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.3"/>
+                </Storyboard></BeginStoryboard>
+              </Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter Property="Foreground" Value="#FF%A1%"/>
+              <Setter TargetName="bd" Property="Background" Value="#1CFFFFFF"/>
+              <Setter TargetName="bd" Property="BorderBrush" Value="#66%A1%"/>
+            </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
@@ -159,6 +199,7 @@
   <Style x:Key="Seg" TargetType="RadioButton">
     <Setter Property="Foreground" Value="#FFC9D1E0"/>
     <Setter Property="Margin" Value="3"/>
+    <Setter Property="Padding" Value="6,11"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
     <Setter Property="Template">
@@ -167,7 +208,7 @@
           <Grid>
             <Border x:Name="bg" CornerRadius="14" Background="#0BFFFFFF" BorderBrush="#16FFFFFF" BorderThickness="1"/>
             <Border x:Name="on" CornerRadius="14" Background="{StaticResource Grad}" Opacity="0"/>
-            <ContentPresenter Margin="6,11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -216,12 +257,13 @@
   <Style x:Key="Day" TargetType="ToggleButton">
     <Setter Property="Foreground" Value="#FFC9D1E0"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="FontSize" Value="13"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ToggleButton">
-          <Grid Width="40" Height="40">
+          <Grid Width="36" Height="36">
             <Ellipse x:Name="bg" Fill="#0BFFFFFF" Stroke="#1CFFFFFF" StrokeThickness="1"/>
             <Ellipse x:Name="on" Fill="{StaticResource Grad}" Opacity="0"/>
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>

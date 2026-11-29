@@ -42,6 +42,8 @@ static class Program
         return false;
     }
 
+    public static Action<string> Signaler; // message flottant de la fenêtre principale, s'il existe
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -63,7 +65,7 @@ static class Program
 
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
         app.Resources = Ui.Load<ResourceDictionary>("Theme.xaml");
-        app.DispatcherUnhandledException += (s, e) => { Journal.Erreur("interface", e.Exception); MessageBox.Show(e.Exception.Message, "Sablier"); e.Handled = true; };
+        app.DispatcherUnhandledException += (s, e) => { Journal.Erreur("interface", e.Exception); if (Signaler != null) Signaler(Ui.T("Quelque chose n'a pas marché (détails dans le journal)", "Something went wrong (details in the log)")); e.Handled = true; };
 
         Window w;
         if (mode == "--run" && args.Length > 1) w = new Alerte(args[1], 60).W;
@@ -134,7 +136,7 @@ public class Prog
     public DateTime Debut, Cible, Prochain;
     public string Heure { get; set; }
     public bool Actif { get; set; }
-    public bool Hiberne { get; set; }   // arrêt qui passera en veille prolongée car un allumage est prévu
+    public bool Hiberne { get; set; }   // arrêt qui passera en hibernation car un allumage est prévu
 
     // Affichage dans la liste
     public string Glyph { get { return Ui.Glyph(Action); } }
@@ -299,6 +301,7 @@ static class Planif
 static class Power
 {
     [DllImport("powrprof.dll")] static extern bool SetSuspendState(bool hibernate, bool force, bool disableWakeEvent);
+    [DllImport("user32.dll")] static extern bool LockWorkStation();
     [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
     [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
     [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
@@ -312,6 +315,7 @@ static class Power
             case "shutdown": Lancer("shutdown", "/s /t 0"); break;
             case "restart": Lancer("shutdown", "/r /t 0"); break;
             case "sleep": SetSuspendState(false, false, false); break;
+            case "lock": LockWorkStation(); break;
             // hibernation désactivée sur ce PC (powercfg /h off) : simple veille
             case "hibernate": if (!SetSuspendState(true, false, false)) { Journal.Ecrire("Hibernation refusée par Windows : veille à la place"); SetSuspendState(false, false, false); } break;
         }
@@ -427,6 +431,7 @@ static class Ui
     static readonly bool Master = (Environment.MachineName + Environment.UserName).ToUpperInvariant().Contains("MASTER");
     static readonly string A1 = Master ? "F43F5E" : "22D3EE", A2 = Master ? "FB923C" : "A78BFA";
     public static readonly CultureInfo Culture = new CultureInfo(En ? "en-GB" : "fr-FR");
+    public static readonly string[] Semaine = En ? new[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" } : new[] { "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche" };
     static readonly string[] Abr = En ? new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" } : new[] { "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim" };
 
     // Textes des fenêtres XAML (valeurs exactes des attributs Text, Content, ToolTip, Title, AutomationProperties.Name)
@@ -436,18 +441,19 @@ static class Ui
         { "DANS", "IN" }, { "À HEURE FIXE", "AT A SET TIME" }, { "UNE FOIS", "ONCE" }, { "CHAQUE SEMAINE", "EVERY WEEK" },
         { "Diminuer la durée", "Decrease duration" }, { "Augmenter la durée", "Increase duration" },
         { "Reculer de 15 min", "Back 15 min" }, { "Avancer de 15 min", "Forward 15 min" }, { "Heures", "Hours" },
-        { "Arrêt", "Shut down" }, { "Redémarrer", "Restart" }, { "Veille", "Sleep" }, { "Hibernation", "Hibernate" },
+        { "Arrêt", "Shut down" }, { "Redémarrer", "Restart" }, { "Veille", "Sleep" }, { "Hibernation", "Hibernate" }, { "Verrouiller", "Lock" },
         { "Lancer la minuterie", "Start timer" }, { "Programmer l'allumage", "Schedule wake-up" },
         { "Activer / mettre en pause", "Enable / pause" }, { "Activer le programme", "Enable schedule" },
         { "Supprimer", "Delete" }, { "Supprimer le programme", "Delete schedule" },
         { "Rien de prévu", "Nothing scheduled" },
-        { "Programmez une extinction ou un allumage depuis les onglets Extinction et Allumage.", "Schedule a shutdown or a wake-up from the Shutdown and Wake-up tabs." },
+        { "Programme une extinction ou un allumage depuis les onglets Extinction et Allumage.", "Schedule a shutdown or a wake-up from the Shutdown and Wake-up tabs." },
         { "Éteindre", "Turn off" },
-        { "Le PC doit être en veille prolongée pour se rallumer : éteignez-le avec « Éteindre » de Sablier ou le bouton du PC, pas avec Démarrer › Arrêter.",
-          "To wake up, the PC must be hibernating: turn it off with Sablier's 'Turn off' or the PC's power button, not with Start › Shut down." },
-        { "En veille prolongée : allumage prévu", "Hibernates: wake-up scheduled" }, { "Veille prolongée : l'allumage prévu aura lieu", "Hibernate: the scheduled wake-up will happen" },
+        { "Pour que le PC se rallume, éteins-le avec le bouton « Éteindre » de Sablier ou le bouton du PC. Pas avec Démarrer › Arrêter.",
+          "To wake up, the PC must be hibernating: turn it off with Sablier's 'Turn off' button or the PC's power button, not with Start › Shut down." },
+        { "En hibernation : allumage prévu", "Hibernating: wake-up scheduled" }, { "Hibernation : l'allumage prévu aura lieu", "Hibernate: the scheduled wake-up will happen" },
+        { "Sans jour coché : une seule fois. Sinon : chaque semaine.", "No day ticked: once. Otherwise: every week." }, { "En savoir plus", "Learn more" },
         { "Jour précédent", "Previous day" }, { "Jour suivant", "Next day" }, { "Plus tard", "Later" }, { "Éteindre maintenant", "Turn off now" },
-        { "Pensez à enregistrer votre travail", "Save your work" }, { "secondes", "seconds" }, { "Maintenant", "Now" },
+        { "Pense à enregistrer ton travail", "Save your work" }, { "secondes", "seconds" }, { "Maintenant", "Now" },
         { "Installer Sablier", "Install Sablier" }, { "Minuterie d'arrêt et allumage programmé", "Shutdown timer and scheduled wake-up" },
         { "Éteindre dans 30 min, 1 h, 2 h…", "Shut down in 30 min, 1 h, 2 h…" }, { "Éteindre ou allumer le PC chaque semaine", "Turn your PC off or on every week" },
         { "Toujours 60 s pour annuler avant l'arrêt", "Always 60 s to cancel before shutdown" }, { "Raccourci sur le Bureau", "Desktop shortcut" },
@@ -537,6 +543,7 @@ static class Ui
             case "restart": return T("Redémarrage", "Restart");
             case "sleep": return T("Veille", "Sleep");
             case "hibernate": return T("Hibernation", "Hibernation");
+            case "lock": return T("Verrouillage", "Lock");
             case "wake": return T("Allumage", "Wake-up");
             case "auto": return T("Extinction", "Power off");
             default: return a;
@@ -551,6 +558,7 @@ static class Ui
             case "restart": return T("avant le redémarrage", "until restart");
             case "sleep": return T("avant la veille", "until sleep");
             case "hibernate": return T("avant l'hibernation", "until hibernation");
+            case "lock": return T("avant le verrouillage", "until lock");
             case "wake": return T("avant l'allumage", "until wake-up");
             case "auto": return T("avant l'extinction", "until power off");
             default: return "";
@@ -565,6 +573,7 @@ static class Ui
             case "restart": return T("va redémarrer", "is restarting");
             case "sleep": return T("va se mettre en veille", "is going to sleep");
             case "hibernate": return T("va hiberner", "is hibernating");
+            case "lock": return T("va se verrouiller", "is locking");
             default: return "· " + a;
         }
     }
@@ -576,6 +585,7 @@ static class Ui
             case "restart": return "";
             case "sleep": return "";
             case "hibernate": return "";
+            case "lock": return "";
             case "wake": return "";
             default: return "";
         }
@@ -625,6 +635,9 @@ class Fenetre
     bool? idle;
     Storyboard pouls;
     readonly TextBlock heroBig, heroSub, heroInfo, duree, goSub, onSub, sheetTexte, snackText;
+    readonly Button snackUndo;
+    Action annulerSnack;
+    int snackGen;
     readonly TextBox hh, mm, ehh, emm;
     readonly FrameworkElement heroActions, snack;
     readonly UIElement btnAnnuler, btnPlus15, btnEteindre;
@@ -659,6 +672,11 @@ class Fenetre
         sheetTexte = F<TextBlock>("GuideTexte");
         snack = F<FrameworkElement>("Snack");
         snackText = F<TextBlock>("SnackText");
+        F<TextBlock>("VersionText").Text = Setup.Version;
+        VerifierVersion();
+        snackUndo = F<Button>("SnackUndo");
+        snackUndo.Click += delegate { var u = annulerSnack; annulerSnack = null; snack.IsHitTestVisible = false; snack.BeginAnimation(UIElement.OpacityProperty, null); snack.Opacity = 0; if (u != null) u(); };
+        Program.Signaler = msg => W.Dispatcher.BeginInvoke(new Action(() => Snack(msg)));
         hh = F<TextBox>("HH");
         mm = F<TextBox>("MM");
         ehh = F<TextBox>("EHH");
@@ -699,12 +717,17 @@ class Fenetre
         F<Button>("BtnAllumage").Click += delegate { ProgrammerAllumage(); };
         foreach (string g in new[] { "JoursExt", "JoursOn" })
             foreach (ToggleButton t in F<Panel>(g).Children) t.Click += delegate { Maj(); };
-        if (Ui.En) // initiales des jours, lundi → dimanche
-            foreach (string g in new[] { "JoursExt", "JoursOn" })
+        foreach (string g in new[] { "JoursExt", "JoursOn" }) // nom du jour en infobulle et pour les lecteurs d'écran ; initiales anglaises MTWTFSS
+        {
+            int i = 0;
+            foreach (ToggleButton t in F<Panel>(g).Children)
             {
-                int i = 0;
-                foreach (ToggleButton t in F<Panel>(g).Children) t.Content = "MTWTFSS"[i++].ToString();
+                t.ToolTip = Ui.Semaine[i];
+                System.Windows.Automation.AutomationProperties.SetName(t, Ui.Semaine[i]);
+                if (Ui.En) t.Content = "MTWTFSS"[i].ToString();
+                i++;
             }
+        }
 
         // Programmes
         var liste = F<ItemsControl>("Liste");
@@ -722,12 +745,16 @@ class Fenetre
         {
             var b = e.OriginalSource as Button; // ToggleButton n'est pas un Button : seul le bouton corbeille passe
             var p = b == null ? null : b.Tag as Prog;
-            if (p != null) Essayer(() => Planif.Supprimer(p.Nom), Ui.T("Programme supprimé", "Schedule deleted"));
+            if (p != null) Essayer(() => Planif.Supprimer(p.Nom), Ui.T("Programme supprimé", "Schedule deleted"), delegate // 6 s pour revenir en arrière
+            {
+                Essayer(() => { Planif.Enregistrer(p); if (!p.Actif) Planif.Activer(p.Nom, false); }, Ui.T("Programme rétabli", "Schedule restored"));
+            });
         }));
 
         // Guide après un allumage (carte qui monte du bas)
         F<UIElement>("SheetDim").MouseLeftButtonDown += delegate { FermerGuide(); };
         F<Button>("GuideTard").Click += delegate { FermerGuide(); };
+        F<UIElement>("GuidePlus").MouseLeftButtonDown += delegate { F<UIElement>("GuidePlus").Visibility = Visibility.Collapsed; F<UIElement>("GuideDetail").Visibility = Visibility.Visible; };
         F<Button>("GuideOff").Click += delegate { EteindreMaintenant(); FermerGuide(); };
         Saisie(hh, 24, v => h = v, d => Heure(h + d, m));
         Saisie(mm, 60, v => m = v, d => Heure(h, m + 5 * d));
@@ -774,10 +801,40 @@ class Fenetre
         if (cache) { new WindowInteropHelper(W).EnsureHandle(); Demarrer(); } // pas de Loaded sans affichage
     }
 
-    void Essayer(Action a, string ok)
+    // Au lancement, sans rien bloquer : cherche une version plus récente sur GitHub (5 s max) et l'annonce par un bouton discret. Rien n'est envoyé ni installé.
+    const string PageVersions = "https://github.com/mario07teck-sys/Sablier/releases/latest";
+    void VerifierVersion()
     {
-        try { a(); Recharger(); if (ok != null) Snack(ok); }
-        catch (Exception ex) { Journal.Erreur("action « " + ok + " »", ex); signature = null; Recharger(); Snack(Ui.T("Erreur : ", "Error: ") + (ex.InnerException ?? ex).Message); } // liste reconstruite : interrupteurs remis au vrai état
+        Task.Factory.StartNew(delegate
+        {
+            try
+            {
+                var req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create("https://api.github.com/repos/mario07teck-sys/Sablier/releases/latest");
+                req.UserAgent = "Sablier"; req.Timeout = 5000; req.ReadWriteTimeout = 5000;
+                string json;
+                using (var rep = req.GetResponse())
+                using (var lecteur = new IO.StreamReader(rep.GetResponseStream())) json = lecteur.ReadToEnd();
+                var m = Regex.Match(json, @"""tag_name""\s*:\s*""v?([0-9][0-9.]*)""");
+                if (m.Success && new Version(m.Groups[1].Value) > new Version(Setup.Version)) W.Dispatcher.BeginInvoke(new Action(() => NouvelleVersion(m.Groups[1].Value)));
+            }
+            catch (Exception ex) { Journal.Ecrire("Recherche de nouvelle version impossible : " + ex.Message); }
+        });
+    }
+
+    void NouvelleVersion(string v)
+    {
+        var b = F<Button>("BtnNouvelle");
+        b.Content = Ui.T("Nouvelle version ", "New version ") + v;
+        b.ToolTip = Ui.T("Ouvrir la page de téléchargement", "Open the download page");
+        b.Visibility = Visibility.Visible;
+        b.Click += delegate { try { Process.Start(new ProcessStartInfo(PageVersions) { UseShellExecute = true }); } catch (Exception ex) { Journal.Erreur("ouverture de la page de version", ex); } };
+        Ui.Anim(b, UIElement.OpacityProperty, 1, 400, 0);
+    }
+
+    void Essayer(Action a, string ok, Action annuler = null)
+    {
+        try { a(); Recharger(); if (ok != null) Snack(ok, annuler); }
+        catch (Exception ex) { Journal.Erreur("action « " + ok + " »", ex); signature = null; Recharger(); Snack(ex is System.Runtime.InteropServices.COMException || ex is UnauthorizedAccessException ? Ui.T("Windows a refusé la programmation (détails dans le journal)", "Windows refused the schedule (details in the log)") : Ui.T("Ça n'a pas marché (détails dans le journal)", "That didn't work (details in the log)")); } // liste reconstruite : interrupteurs remis au vrai état
     }
 
     void Recharger()
@@ -787,7 +844,7 @@ class Fenetre
         {
             if (ex.Message != erreurListe) Journal.Erreur("Planificateur inaccessible", ex); // relu toutes les quelques secondes : une seule ligne par erreur
             erreurListe = ex.Message;
-            Snack(Ui.T("Planificateur inaccessible : ", "Task Scheduler unavailable: ") + ex.Message); return;
+            Snack(Ui.T("Le Planificateur de tâches de Windows ne répond pas (détails dans le journal)", "Windows Task Scheduler is not responding (details in the log)")); return;
         }
         erreurListe = null;
         charge = true;
@@ -830,7 +887,7 @@ class Fenetre
             heroSub.Text = Ui.Avant(next.Action);
             heroInfo.Text = (next.Kind == "timer" ? Ui.T("Minuterie · ", "Timer · ") : "") + Ui.Nom(next.Action) + " " + Ui.Quand(next.Prochain);
         }
-        // boutons du héros : annuler / +15 min pour une minuterie, éteindre en veille prolongée s'il y a un allumage prévu
+        // boutons du héros : annuler / +15 min pour une minuterie, éteindre en hibernation s'il y a un allumage prévu
         bool minuterie = next != null && next.Kind == "timer";
         bool eteindre = next != null && reveil != null;
         btnAnnuler.Visibility = minuterie ? Visibility.Visible : Visibility.Collapsed;
@@ -922,7 +979,7 @@ class Fenetre
     void EteindreMaintenant()
     {
         try { Process.Start(Planif.Exe, "--off"); }
-        catch (Exception ex) { Journal.Erreur("Éteindre maintenant", ex); Snack(Ui.T("Erreur : ", "Error: ") + ex.Message); }
+        catch (Exception ex) { Journal.Erreur("Éteindre maintenant", ex); Snack(Ui.T("Impossible de lancer l'extinction (détails dans le journal)", "Could not start the shutdown (details in the log)")); }
     }
 
     // Trois onglets : Extinction (0), Allumage (1), Programmes (2)
@@ -1010,7 +1067,7 @@ class Fenetre
         F<UIElement>("DansPanel").Visibility = fixe ? Visibility.Hidden : Visibility.Visible;
         F<UIElement>("FixePanel").Visibility = fixe ? Visibility.Visible : Visibility.Hidden;
         string a = Choix("ActionsTimer");
-        string suffixe = a == "shutdown" && reveil != null ? Ui.T(" · en veille prolongée (allumage prévu)", " · hibernates (wake-up scheduled)") : "";
+        string suffixe = a == "shutdown" && reveil != null ? Ui.T(" · en hibernation (allumage prévu)", " · hibernates (wake-up scheduled)") : "";
         if (!fixe)
         {
             F<TextBlock>("GoTitre").Text = Ui.T("Lancer la minuterie", "Start timer");
@@ -1034,7 +1091,7 @@ class Fenetre
         string jours = JoursCoches("JoursOn");
         if (rep && jours == "0000000") jours = "1111111"; // chaque semaine sans jour coché = tous les jours
         DateTime cible = CibleAllumage(rep, jours);
-        if (!rep && cible <= DateTime.Now) onSub.Text = Ui.T("Heure déjà passée : choisissez un autre jour", "Time already passed: pick another day");
+        if (!rep && cible <= DateTime.Now) onSub.Text = Ui.T("Heure déjà passée : choisis un autre jour", "Time already passed: pick another day");
         else onSub.Text = (rep ? Ui.Jours(jours) + Ui.T(" · prochaine fois ", " · next ") : Ui.T("Une fois, ", "Once, ")) + Ui.Quand(cible);
     }
 
@@ -1049,23 +1106,23 @@ class Fenetre
         string a = Choix("ActionsTimer");
         if (!ModeFixe)
         {
-            Essayer(() => Planif.Minuterie(minutes, a), Ui.T("Minuterie lancée · ", "Timer started · ") + Ui.Nom(a) + " " + Ui.Quand(DateTime.Now.AddMinutes(minutes)) + Ui.T(" · vous pouvez fermer Sablier", " · you can close Sablier"));
+            Essayer(() => Planif.Minuterie(minutes, a), Ui.T("Minuterie lancée · ", "Timer started · ") + Ui.Nom(a) + " " + Ui.Quand(DateTime.Now.AddMinutes(minutes)) + Ui.T(" · tu peux fermer Sablier", " · you can close Sablier"));
             return;
         }
         string jours = JoursCoches("JoursExt");
         bool rep = jours != "0000000";
         Prog p = Nouveau("off", a, rep, jours, Prog.Prochaine(new TimeSpan(h, m, 0), rep ? jours : "0000000"));
-        Essayer(() => Planif.Enregistrer(p), Ui.T("Extinction programmée · ", "Shutdown scheduled · ") + Ui.Quand(p.Cible) + Ui.T(" · vous pouvez fermer Sablier", " · you can close Sablier"));
+        Essayer(() => Planif.Enregistrer(p), Ui.T("Extinction programmée · ", "Shutdown scheduled · ") + Ui.Quand(p.Cible) + Ui.T(" · tu peux fermer Sablier", " · you can close Sablier"));
     }
 
-    // Allumage : une fois à une date, ou chaque semaine. Le PC doit ensuite être en veille prolongée (guide affiché)
+    // Allumage : une fois à une date, ou chaque semaine. Le PC doit ensuite être en hibernation (guide affiché)
     void ProgrammerAllumage()
     {
         bool rep = ModeChaque;
         string jours = JoursCoches("JoursOn");
         if (rep && jours == "0000000") jours = "1111111";
         DateTime cible = CibleAllumage(rep, jours);
-        if (!rep && cible <= DateTime.Now) { Snack(Ui.T("Heure déjà passée : choisissez un autre jour", "Time already passed: pick another day")); return; }
+        if (!rep && cible <= DateTime.Now) { Snack(Ui.T("Heure déjà passée : choisis un autre jour", "Time already passed: pick another day")); return; }
         Prog p = Nouveau("on", "wake", rep, jours, cible);
         Essayer(() => { Power.AutoriserReveil(); Planif.Enregistrer(p); Guide(p); }, null); // la carte guide confirme déjà l'allumage
     }
@@ -1095,10 +1152,15 @@ class Fenetre
         Ui.Anim(F<FrameworkElement>("GuideCard").RenderTransform, TranslateTransform.YProperty, 0, 420, 640);
         F<TextBlock>("GuideTitre").Text = Ui.T("Allumage prévu ", "Wake-up scheduled ") + Ui.Quand(p.Cible);
         string texte = Ui.T(
-            "Pour que le PC se rallume tout seul, il doit être en veille prolongée, pas éteint.\n\n• Éteignez avec « Éteindre » dans Sablier (ou son raccourci « Éteindre le PC ») ou avec le bouton d'alimentation du PC.\n• Les arrêts programmés et minuteries « Arrêt » passent eux aussi en veille prolongée.\n• Évitez Démarrer › Arrêter : l'allumage n'aurait pas lieu.\n\nAu réveil, le PC reste allumé jusqu'à votre retour (2 h max).",
-            "To wake up on its own, the PC must be hibernating, not shut down.\n\n• Use Sablier's \"Turn off\" button (or its \"Shut down PC\" shortcut) or the PC's power button.\n• Scheduled shutdowns and shut-down timers hibernate too.\n• Avoid Start › Shut down: the wake-up would not happen.\n\nOnce it wakes up, the PC stays on until you're back (2 h max).");
+            "Pour que le PC se rallume, éteins-le avec le bouton « Éteindre » de Sablier ou le bouton du PC. Pas avec Démarrer › Arrêter.",
+            "To wake up, turn the PC off with Sablier's \"Turn off\" button or the PC's power button. Not with Start › Shut down.");
         if (p.Repeter) texte = Ui.T("Allumage récurrent : " + Ui.Jours(p.Jours) + ".\n\n", "Recurring wake-up: " + Ui.Jours(p.Jours) + ".\n\n") + texte;
         sheetTexte.Text = texte;
+        F<UIElement>("GuidePlus").Visibility = Visibility.Visible;
+        F<TextBlock>("GuideDetail").Visibility = Visibility.Collapsed;
+        F<TextBlock>("GuideDetail").Text = Ui.T(
+            "• Le raccourci « Éteindre le PC » de Sablier fait la même chose.\n• Les arrêts programmés et les minuteries « Arrêt » passent aussi en hibernation.\n• Au réveil, le PC reste allumé jusqu'à ton retour (2 h maximum).",
+            "• Sablier's \"Shut down PC\" shortcut does the same.\n• Scheduled shutdowns and shut-down timers hibernate too.\n• Once it wakes up, the PC stays on until you're back (2 h max).");
     }
 
     // Ferme le guide (overlay et carte)
@@ -1115,14 +1177,20 @@ class Fenetre
         ((TranslateTransform)carte.RenderTransform).BeginAnimation(TranslateTransform.YProperty, a);
     }
 
-    void Snack(string msg)
+    // annuler : bouton « Annuler » pendant 6 s (suppression d'un programme)
+    void Snack(string msg, Action annuler = null)
     {
         snackText.Text = msg;
-        int ms = Math.Min(9000, 2600 + 45 * msg.Length); // le temps de lire un message d'erreur long
+        annulerSnack = annuler;
+        snackUndo.Visibility = annuler == null ? Visibility.Collapsed : Visibility.Visible;
+        snack.IsHitTestVisible = annuler != null;
+        int g = ++snackGen;
+        int ms = annuler != null ? 6000 : Math.Min(9000, 2600 + 45 * msg.Length); // le temps de lire un message d'erreur long
         var a = new DoubleAnimationUsingKeyFrames();
         a.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(200))));
         a.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms))));
         a.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms + 400))));
+        a.Completed += delegate { if (g == snackGen) { snack.IsHitTestVisible = false; annulerSnack = null; } };
         snack.BeginAnimation(UIElement.OpacityProperty, a);
         Ui.Anim(snack.RenderTransform, TranslateTransform.YProperty, 0, 300, 16);
         var pair = UIElementAutomationPeer.CreatePeerForElement(snackText); // lu par les lecteurs d'écran
@@ -1145,6 +1213,7 @@ class Alerte
         Ui.Chrome(W);
         var arc = (Path)W.FindName("Arc");
         var sec = (TextBlock)W.FindName("Sec");
+        var secLabel = (TextBlock)W.FindName("SecLabel");
         var info = (TextBlock)W.FindName("Info");
         action = demande;
         // « Éteindre le PC » : hibernation si un allumage est prévu (un arrêt complet l'empêcherait), sinon arrêt normal
@@ -1168,6 +1237,7 @@ class Alerte
             double reste = (fin - DateTime.Now).TotalSeconds;
             if (reste <= 0) { Go(); return; }
             sec.Text = Math.Ceiling(reste).ToString();
+            secLabel.Text = Math.Ceiling(reste) == 1 ? Ui.T("seconde", "second") : Ui.T("secondes", "seconds");
             Ui.Arc(arc, reste / secondes, 100, 83);
         };
         ((Button)W.FindName("BtnAnnuler")).Click += delegate { Journal.Ecrire("Alerte annulée par l'utilisateur"); W.Close(); };
@@ -1179,7 +1249,7 @@ class Alerte
                 bool prise = Planif.Liste().Exists(p => p.Nom == "Minuterie" && p.Actif && p.Prochain > DateTime.Now);
                 Planif.Minuterie(15, demande, prise ? "Report" : "Minuterie"); W.Close(); // « auto » sera réévalué dans 15 min
             }
-            catch (Exception ex) { Journal.Erreur("report de 15 min", ex); info.Text = Ui.T("Report impossible : ", "Could not postpone: ") + ex.Message; }
+            catch (Exception ex) { Journal.Erreur("report de 15 min", ex); info.Text = Ui.T("Report impossible (détails dans le journal)", "Could not postpone (details in the log)"); }
         };
         ((Button)W.FindName("BtnMaintenant")).Click += delegate { Go(); };
         W.Loaded += delegate { timer.Start(); SystemSounds.Exclamation.Play(); };
@@ -1201,7 +1271,7 @@ class Alerte
 
 class Setup
 {
-    public const string Version = "1.7";
+    public const string Version = "1.8";
     const string CleDesinstall = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Sablier";
     const string CleRun = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string EteindreFr = "Éteindre le PC.lnk", EteindreEn = "Shut down PC.lnk";
@@ -1279,7 +1349,7 @@ class Setup
             complet = IO.Path.GetFullPath(dossier ?? "");
             if (!IO.Path.IsPathRooted(dossier) || IO.Path.GetPathRoot(complet).Length < 3) throw new ArgumentException();
         }
-        catch (Exception) { return Ui.T(@"Choisissez un dossier complet, par exemple C:\…\Sablier.", @"Choose a full folder path, for example C:\…\Sablier."); }
+        catch (Exception) { return Ui.T(@"Choisis un dossier complet, par exemple C:\…\Sablier.", @"Choose a full folder path, for example C:\…\Sablier."); }
         long libre = Libre(complet);
         if (libre >= 0 && libre < Taille + 10000000) return Ui.T("Pas assez de place libre sur ce disque.", "Not enough free space on this drive.");
         bool existait = IO.Directory.Exists(complet);
@@ -1294,7 +1364,7 @@ class Setup
         }
         catch (UnauthorizedAccessException)
         {
-            return Ui.T("Windows refuse d'écrire ici sans droits d'administrateur : choisissez un dossier de votre espace personnel.",
+            return Ui.T("Windows refuse d'écrire ici sans droits d'administrateur : choisis un dossier de ton espace personnel.",
                         "Windows will not let you write here without administrator rights: pick a folder in your personal space.");
         }
         catch (Exception e) { return Ui.T("Impossible d'écrire dans ce dossier : ", "Cannot write to this folder: ") + e.Message; }
@@ -1614,7 +1684,7 @@ class Setup
             Fin(avant == null ? Ui.T("Sablier est installé", "Sablier is installed") : Ui.T("Sablier est à jour", "Sablier is up to date"),
                 Ui.T("Dans ", "In ") + d + "\n" + Ui.T("Raccourcis : menu Démarrer", "Shortcuts: Start menu") + (bureau ? Ui.T(" et Bureau", " and Desktop") : "") + ".", true);
         }
-        catch (Exception ex) { Journal.Erreur("installation", ex); Echec(Ui.T("L'installation n'a pas abouti", "Installation did not complete"), ex.Message); }
+        catch (Exception ex) { Journal.Erreur("installation", ex); Echec(Ui.T("L'installation n'a pas abouti", "Installation did not complete"), Ui.T("Rien n'a été cassé. Réessaie ; les détails sont dans le journal.", "Nothing was broken. Try again; details are in the log.")); }
     }
 
     async void Desinstallation()
@@ -1630,7 +1700,7 @@ class Setup
             Fin(Ui.T("Sablier est désinstallé", "Sablier is uninstalled"),
                 Ui.T("Programmes, raccourcis et réglages d'alimentation ont été retirés.", "Schedules, shortcuts and power settings have been removed."), false);
         }
-        catch (Exception ex) { Journal.Erreur("désinstallation", ex); Echec(Ui.T("La désinstallation n'a pas abouti", "Uninstall did not complete"), ex.Message); }
+        catch (Exception ex) { Journal.Erreur("désinstallation", ex); Echec(Ui.T("La désinstallation n'a pas abouti", "Uninstall did not complete"), Ui.T("Réessaie ; les détails sont dans le journal.", "Try again; details are in the log.")); }
     }
 
     void Fin(string titre, string texte, bool lancer)

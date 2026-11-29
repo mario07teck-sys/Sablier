@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Installer Sablier" Width="400" Height="680" MinWidth="400" MaxWidth="400" MinHeight="680" MaxHeight="680"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
-        Background="#FF0A0C12" Foreground="#FFF3F5F9" FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True">
+        Background="#FF0A0C12" Foreground="#FFF3F5F9" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" UseLayoutRounding="True">
   <WindowChrome.WindowChrome>
     <WindowChrome CaptionHeight="44" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
   </WindowChrome.WindowChrome>
@@ -72,7 +72,7 @@
       </Ellipse>
     </Canvas>
 
-    <Button x:Name="BtnClose" Style="{StaticResource Chrome}" Content="&#xE8BB;" ToolTip="Fermer" AutomationProperties.Name="Fermer"
+    <Button x:Name="BtnClose" Style="{StaticResource ChromeClose}" Content="&#xE8BB;" ToolTip="Fermer" AutomationProperties.Name="Fermer"
             HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,10,0" WindowChrome.IsHitTestVisibleInChrome="True"/>
 
     <Grid Margin="32,44,32,28">
